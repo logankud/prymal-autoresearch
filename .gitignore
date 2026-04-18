@@ -1,0 +1,10 @@
+# Autoresearch outputs (generated locally; may include business metrics)
+autoresearch/out/
+
+# Local env files
+.env
+.env.*
+
+# macOS
+.DS_Store
+
