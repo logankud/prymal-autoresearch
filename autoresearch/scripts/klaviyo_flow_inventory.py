@@ -155,7 +155,8 @@ def main() -> int:
         )
 
     inventory: Dict[str, Any] = {
-        "revision": CORE_REVISION,
+        "core_revision": CORE_REVISION,
+        "template_revision": TEMPLATE_REVISION,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "flows": [],
     }
