@@ -29,7 +29,8 @@ from urllib.request import Request, urlopen
 BASE = "https://a.klaviyo.com"
 # Some older templates 500 on newer revisions. This revision successfully returns html/text for
 # at least one known legacy template in this account.
-DEFAULT_REVISION = os.environ.get("KLAVIYO_REVISION") or "2024-10-15"
+CORE_REVISION = os.environ.get("KLAVIYO_REVISION") or "2026-04-15"
+TEMPLATE_REVISION = os.environ.get("KLAVIYO_TEMPLATE_REVISION") or "2024-10-15"
 
 
 def api_key() -> str:
@@ -39,12 +40,17 @@ def api_key() -> str:
     return k
 
 
-def headers() -> Dict[str, str]:
+def headers_for(revision: str) -> Dict[str, str]:
     return {
         "Authorization": f"Klaviyo-API-Key {api_key()}",
         "accept": "application/json",
-        "revision": DEFAULT_REVISION,
+        "revision": revision,
     }
+
+
+# Default headers for most endpoints (flows/actions/etc).
+def headers() -> Dict[str, str]:
+    return headers_for(CORE_REVISION)
 
 
 def normalize_params(params: Optional[Dict[str, Any]]) -> Dict[str, str]:
@@ -59,7 +65,7 @@ def normalize_params(params: Optional[Dict[str, Any]]) -> Dict[str, str]:
     return out
 
 
-def http_json(method: str, path_or_url: str, params: Optional[Dict[str, Any]] = None, payload: Any = None) -> Dict[str, Any]:
+def http_json(method: str, path_or_url: str, params: Optional[Dict[str, Any]] = None, payload: Any = None, revision_override: Optional[str] = None) -> Dict[str, Any]:
     if path_or_url.startswith("http"):
         url = path_or_url
     else:
@@ -70,7 +76,7 @@ def http_json(method: str, path_or_url: str, params: Optional[Dict[str, Any]] = 
         url += ("&" if "?" in url else "?") + urlencode(p)
 
     data = None
-    req_headers = dict(headers())
+    req_headers = dict(headers_for(revision_override or CORE_REVISION))
     if payload is not None:
         req_headers["content-type"] = "application/json"
         data = json.dumps(payload).encode("utf-8")
@@ -122,7 +128,7 @@ def ensure_out_dir() -> str:
 
 
 def get_template(template_id: str) -> Dict[str, Any]:
-    return http_json("GET", f"/api/templates/{template_id}")
+    return http_json("GET", f"/api/templates/{template_id}", revision_override=TEMPLATE_REVISION)
 
 
 def main() -> int:
@@ -149,7 +155,7 @@ def main() -> int:
         )
 
     inventory: Dict[str, Any] = {
-        "revision": DEFAULT_REVISION,
+        "revision": CORE_REVISION,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "flows": [],
     }
@@ -214,7 +220,8 @@ def main() -> int:
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(f"# Klaviyo Flows Inventory\n\n")
         f.write(f"Generated: {inventory['generated_at']}\n")
-        f.write(f"Revision: {inventory['revision']}\n\n")
+        f.write(f"Core revision: {inventory['core_revision']}\n")
+        f.write(f"Template revision: {inventory['template_revision']}\n\n")
         for flow in flows_sorted:
             f.write(f"## {flow.get('name')}\n")
             f.write(f"- id: {flow.get('id')}\n")
